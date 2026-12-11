@@ -24,6 +24,13 @@ export const metadata: Metadata = {
   description: "Secure, modern digital student ID system for campus access, dining, and services",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{

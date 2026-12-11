@@ -14,6 +14,7 @@ import { AdminMfaSettings, GradeScaleSettings } from "@/components/admin";
 import { AdminReports } from "@/components/reports";
 import { getApiUrl } from "@/lib/config";
 import { enforceRole } from "@/lib/session";
+import { AIChatWidget } from "@/components/ai";
 
 // API Response Types
 interface DashboardStats {
@@ -1233,6 +1234,12 @@ export default function AdminDashboard() {
             </div>
           )}
       </DashboardShell>
+
+      {/* ── AI Campus Assistant (Admin School Secretary) ── */}
+      <AIChatWidget
+        userType="admin"
+        userName={adminData.name.split(' ')[0] || undefined}
+      />
     </>
   );
 }

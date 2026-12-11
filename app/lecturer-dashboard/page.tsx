@@ -17,6 +17,7 @@ import { getApiUrl } from "@/lib/config";
 import { enforceRole } from "@/lib/session";
 import { formatLecturerDisplayName } from "@/lib/lecturerTitle";
 import { validateScheduleNotInPast, validateScheduleTimeRange } from "@/lib/scheduleTime";
+import { AIChatWidget, VoiceLecturerBar } from "@/components/ai";
 
 // API Response Types
 interface LecturerProfile {
@@ -4127,6 +4128,36 @@ export default function LecturerDashboard() {
             </div>
           )}
       </DashboardShell>
+
+      {/* ── AI Campus Assistant ── */}
+      <AIChatWidget
+        userType="lecturer"
+        userName={lecturerData.name.split(' ')[0] || undefined}
+      />
+
+      {/* ── Voice Lecturer Tools ── */}
+      <VoiceLecturerBar
+        courses={lecCourses}
+        onAction={(intent, params = {}) => {
+          const courseHint = (params?.courseHint as string | null) ?? '';
+          // Find a matching course from the hint
+          const matchedCourse = lecCourses.find(
+            (c: any) =>
+              c.code?.toLowerCase().includes(courseHint.toLowerCase()) ||
+              c.name?.toLowerCase().includes(courseHint.toLowerCase())
+          );
+
+          if (intent === 'mark_attendance' || intent === 'view_attendance') {
+            setActiveSection('attendance');
+            if (matchedCourse) setSelectedCourse(matchedCourse);
+          } else if (intent === 'view_schedule') {
+            setActiveSection('schedule');
+          } else if (intent === 'create_quiz') {
+            setActiveSection('courses');
+            if (matchedCourse) setSelectedCourse(matchedCourse);
+          }
+        }}
+      />
     </>
   );
 }

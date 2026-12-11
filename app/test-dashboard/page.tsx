@@ -13,6 +13,7 @@ import QuizTaker from "@/components/quiz/QuizTaker";
 import RichTextEditor from "@/components/editor/RichTextEditor";
 import { getApiUrl } from "@/lib/config";
 import { enforceRole } from "@/lib/session";
+import AIChatWidget from "@/components/ai/AIChatWidget";
 
 function getScaleMax(gpaData: { gradeScale?: { scaleMax?: number }; scaleMax?: number } | null): number {
   return gpaData?.gradeScale?.scaleMax ?? gpaData?.scaleMax ?? 5.0;
@@ -122,6 +123,7 @@ export default function TestDashboard() {
   const [submissionReceipt, setSubmissionReceipt] = useState<any>(null);
   const [submitMode, setSubmitMode] = useState<'file' | 'write'>('file');
   const [richTextContent, setRichTextContent] = useState('');
+  const [submitError, setSubmitError] = useState('');
 
   // Check for section query parameter
   useEffect(() => {
@@ -431,8 +433,15 @@ export default function TestDashboard() {
 
   const handleSubmitAssignment = async () => {
     if (!submittingAssignment) return;
-    if (submitMode === 'file' && !submitFile.fileData) return;
-    if (submitMode === 'write' && (!richTextContent || richTextContent === '<p><br></p>')) return;
+    setSubmitError('');
+    if (submitMode === 'file' && !submitFile.fileData) {
+      setSubmitError('Please choose a file to upload before submitting.');
+      return;
+    }
+    if (submitMode === 'write' && (!richTextContent || richTextContent.trim() === '' || richTextContent === '<p><br></p>')) {
+      setSubmitError('Please type your answer before submitting.');
+      return;
+    }
     setSubmitting(true);
     try {
       const token = sessionStorage.getItem('accessToken');
@@ -467,9 +476,15 @@ export default function TestDashboard() {
         setSubmitMode('file');
         setFileLoading(false);
         setFileLoadProgress(0);
+        setSubmitError('');
         if (selectedCourse) fetchStudentAssignments(selectedCourse._id);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setSubmitError(errData.error || errData.message || 'Submission failed. Please check deadline.');
       }
-    } catch {}
+    } catch (err: any) {
+      setSubmitError(err.message || 'Network error occurred. Please try again.');
+    }
     finally { setSubmitting(false); }
   };
 
@@ -1205,6 +1220,7 @@ export default function TestDashboard() {
   }
 
   return (
+    <>
     <DashboardShell
       role="student"
       navItems={menuItems}
@@ -2324,10 +2340,38 @@ export default function TestDashboard() {
                                 <h3 className="text-lg font-bold text-white flex items-center gap-2">📤 Submit Assignment</h3>
                                 <p className="text-slate-400 text-xs mt-0.5">{submittingAssignment.title}</p>
                               </div>
-                              <button onClick={() => { setSubmittingAssignment(null); setSubmitFile({ fileName: '', fileData: '', fileType: '', fileSize: 0, comment: '' }); setRichTextContent(''); setSubmitMode('file'); setFileLoading(false); setFileLoadProgress(0); }} className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-700/50">
+                              <button onClick={() => { setSubmittingAssignment(null); setSubmitError(''); setSubmitFile({ fileName: '', fileData: '', fileType: '', fileSize: 0, comment: '' }); setRichTextContent(''); setSubmitMode('file'); setFileLoading(false); setFileLoadProgress(0); }} className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-700/50">
                                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                               </button>
                             </div>
+
+                            {/* Upfront Deadline Expired Warning */}
+                            {submittingAssignment.deadline && new Date() > new Date(submittingAssignment.deadline) && (
+                              <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs p-3.5 rounded-xl mb-4 flex items-start gap-2.5">
+                                <svg className="h-5 w-5 text-amber-400 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                                </svg>
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-semibold text-amber-200 text-xs">⚠️ Assignment Deadline Passed</p>
+                                  <p className="mt-0.5 leading-relaxed text-xs">
+                                    The deadline for this assignment passed on {new Date(submittingAssignment.deadline).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}. Submissions are no longer accepted.
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Error Alert Banner */}
+                            {submitError && (
+                              <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs p-3.5 rounded-xl mb-4 flex items-start gap-2.5">
+                                <svg className="h-5 w-5 text-red-400 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                                </svg>
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-semibold text-red-200 text-xs">Submission Blocked</p>
+                                  <p className="mt-0.5 leading-relaxed text-xs">{submitError}</p>
+                                </div>
+                              </div>
+                            )}
 
                             {/* Mode Toggle */}
                             <div className="flex bg-slate-700/50 rounded-lg p-1 mb-4">
@@ -2406,7 +2450,7 @@ export default function TestDashboard() {
                                 <textarea value={submitFile.comment} onChange={(e) => setSubmitFile(p => ({...p, comment: e.target.value}))} placeholder="Any notes about your submission..." className="w-full px-3 py-2.5 bg-slate-700/70 border border-slate-600/50 rounded-lg text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-none transition-all" rows={2} />
                               </div>
                               <div className="flex gap-3 pt-1">
-                                <button onClick={() => { setSubmittingAssignment(null); setSubmitFile({ fileName: '', fileData: '', fileType: '', fileSize: 0, comment: '' }); setRichTextContent(''); setSubmitMode('file'); setFileLoading(false); setFileLoadProgress(0); }} className="flex-1 border border-slate-600/50 text-slate-300 py-2.5 rounded-lg hover:bg-slate-700/50 text-sm transition-colors">Cancel</button>
+                                <button onClick={() => { setSubmittingAssignment(null); setSubmitError(''); setSubmitFile({ fileName: '', fileData: '', fileType: '', fileSize: 0, comment: '' }); setRichTextContent(''); setSubmitMode('file'); setFileLoading(false); setFileLoadProgress(0); }} className="flex-1 border border-slate-600/50 text-slate-300 py-2.5 rounded-lg hover:bg-slate-700/50 text-sm transition-colors">Cancel</button>
                                 <button onClick={handleSubmitAssignment} disabled={(submitMode === 'file' ? (!submitFile.fileData || fileLoading) : (!richTextContent || richTextContent === '<p><br></p>')) || submitting} className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all shadow-lg hover:from-blue-500 hover:to-purple-500">
                                   {submitting ? <><svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>Submitting...</> : <><svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>Submit</>}
                                 </button>
@@ -2872,5 +2916,10 @@ export default function TestDashboard() {
           )}
       </>
     </DashboardShell>
+    <AIChatWidget
+      userType="student"
+      userName={studentData?.profile.firstName}
+    />
+    </>
   );
 }
